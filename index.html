@@ -1,0 +1,687 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Adaptador de Personajes FNF</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&family=JetBrains+Mono:wght@400;500;700&family=Space+Grotesk:wght@400;500;600;700&display=swap');
+
+  :root{
+    --bg:#0b0a12;
+    --bg-soft:#121120;
+    --panel:#15142459;
+    --line:#2a2840;
+    --ink:#eee9ff;
+    --ink-dim:#9b95b8;
+    --lane-purple:#c24b99;
+    --lane-blue:#00c2e0;
+    --lane-green:#3ee06a;
+    --lane-red:#f9393f;
+    --ok:#3ee06a;
+    --warn:#ffcf4d;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    background:
+      radial-gradient(1200px 600px at 80% -10%, #1c1430 0%, transparent 60%),
+      radial-gradient(900px 500px at -10% 110%, #0d1c2a 0%, transparent 60%),
+      var(--bg);
+    color:var(--ink);
+    font-family:'Space Grotesk', sans-serif;
+    min-height:100vh;
+    -webkit-font-smoothing:antialiased;
+  }
+  .wrap{max-width:1180px;margin:0 auto;padding:48px 24px 80px;}
+
+  /* ---- header ---- */
+  header{display:flex;flex-direction:column;gap:10px;margin-bottom:40px;position:relative;}
+  .eyebrow{
+    font-family:'JetBrains Mono',monospace;font-size:12px;letter-spacing:.18em;
+    color:var(--ink-dim);text-transform:uppercase;display:flex;align-items:center;gap:10px;
+  }
+  .lanes{display:flex;gap:4px;}
+  .lanes i{width:9px;height:9px;display:inline-block;border-radius:2px;}
+  .lanes i:nth-child(1){background:var(--lane-purple);}
+  .lanes i:nth-child(2){background:var(--lane-blue);}
+  .lanes i:nth-child(3){background:var(--lane-green);}
+  .lanes i:nth-child(4){background:var(--lane-red);}
+  h1{
+    font-family:'Press Start 2P', monospace;
+    font-size:22px; line-height:1.6; margin:0; letter-spacing:.5px;
+    background:linear-gradient(90deg,var(--lane-purple),var(--lane-blue) 35%,var(--lane-green) 65%,var(--lane-red));
+    -webkit-background-clip:text;background-clip:text;color:transparent;
+  }
+  .sub{color:var(--ink-dim);font-size:15px;max-width:640px;line-height:1.55;}
+
+  /* ---- engine rail (signature element) ---- */
+  .rail{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:28px 0 36px;}
+  .engine-card{
+    border:1px solid var(--line);background:var(--bg-soft);
+    border-radius:10px;padding:14px 14px 12px;cursor:pointer;
+    position:relative;overflow:hidden;transition:border-color .15s, transform .15s;
+  }
+  .engine-card .bar{position:absolute;left:0;top:0;bottom:0;width:4px;}
+  .engine-card[data-eng="psych"] .bar{background:var(--lane-purple);}
+  .engine-card[data-eng="kade"] .bar{background:var(--lane-blue);}
+  .engine-card[data-eng="codename"] .bar{background:var(--lane-green);}
+  .engine-card[data-eng="vslice"] .bar{background:var(--lane-red);}
+  .engine-card .name{font-weight:600;font-size:14.5px;}
+  .engine-card .fmt{font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--ink-dim);margin-top:3px;}
+  .engine-card:hover{transform:translateY(-2px);}
+  .engine-card.active{border-color:var(--ink);}
+  .engine-card.active[data-eng="psych"]{box-shadow:0 0 0 1px var(--lane-purple);}
+  .engine-card.active[data-eng="kade"]{box-shadow:0 0 0 1px var(--lane-blue);}
+  .engine-card.active[data-eng="codename"]{box-shadow:0 0 0 1px var(--lane-green);}
+  .engine-card.active[data-eng="vslice"]{box-shadow:0 0 0 1px var(--lane-red);}
+
+  /* ---- panels ---- */
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:18px;}
+  @media (max-width:880px){.grid{grid-template-columns:1fr;}}
+  .panel{
+    background:var(--bg-soft);border:1px solid var(--line);border-radius:14px;
+    padding:20px;display:flex;flex-direction:column;gap:14px;min-height:420px;
+  }
+  .panel h2{
+    font-family:'JetBrains Mono',monospace;font-size:12px;letter-spacing:.14em;
+    text-transform:uppercase;color:var(--ink-dim);margin:0;display:flex;justify-content:space-between;align-items:center;
+  }
+  .badge{
+    font-family:'JetBrains Mono',monospace;font-size:11px;padding:3px 8px;border-radius:20px;
+    border:1px solid var(--line);color:var(--ink-dim);
+  }
+  .badge.ok{color:var(--ok);border-color:var(--ok);}
+  .badge.warn{color:var(--warn);border-color:var(--warn);}
+
+  .drop{
+    flex:0 0 auto;border:1.5px dashed var(--line);border-radius:10px;
+    padding:26px 16px;text-align:center;color:var(--ink-dim);font-size:13.5px;
+    cursor:pointer;transition:border-color .15s, background .15s;
+  }
+  .drop.drag{border-color:var(--lane-blue);background:#0c2230;}
+  .drop strong{color:var(--ink);display:block;margin-bottom:4px;font-size:14px;}
+  input[type=file]{display:none;}
+
+  textarea{
+    width:100%;flex:1;min-height:220px;resize:vertical;
+    background:#0a0913;border:1px solid var(--line);border-radius:10px;
+    color:var(--ink);font-family:'JetBrains Mono',monospace;font-size:12.5px;
+    padding:14px;line-height:1.55;
+  }
+  textarea:focus{outline:none;border-color:var(--lane-blue);}
+
+  .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap;}
+  select{
+    background:#0a0913;border:1px solid var(--line);color:var(--ink);
+    font-family:'JetBrains Mono',monospace;font-size:12.5px;padding:9px 10px;border-radius:8px;
+  }
+  button{
+    font-family:'Space Grotesk',sans-serif;font-weight:600;font-size:13.5px;
+    border:none;border-radius:8px;padding:10px 16px;cursor:pointer;
+    background:var(--ink);color:#0b0a12;transition:opacity .15s, transform .15s;
+  }
+  button:hover{opacity:.88;}
+  button:active{transform:scale(.98);}
+  button.ghost{background:transparent;color:var(--ink);border:1px solid var(--line);}
+  button:disabled{opacity:.35;cursor:not-allowed;}
+
+  .log{
+    font-family:'JetBrains Mono',monospace;font-size:11.5px;color:var(--ink-dim);
+    max-height:110px;overflow-y:auto;border-top:1px solid var(--line);padding-top:10px;
+  }
+  .log .err{color:var(--lane-red);}
+  .log .warnline{color:var(--warn);}
+  .log .okline{color:var(--ok);}
+
+  footer{margin-top:30px;color:var(--ink-dim);font-size:12px;font-family:'JetBrains Mono',monospace;line-height:1.6;}
+  footer b{color:var(--ink);}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <div class="eyebrow"><span class="lanes"><i></i><i></i><i></i><i></i></span> universal character rig converter</div>
+    <h1>ADAPTADOR DE<br/>PERSONAJES FNF</h1>
+    <p class="sub">Subí el JSON (o XML) de un personaje y convertilo entre Psych Engine, Kade Engine, Codename Engine y V-Slice / FNF base. Cada motor guarda lo mismo —animaciones, offsets, ícono de salud— con sus propios nombres de campo. Esto los traduce.</p>
+  </header>
+
+  <div class="rail" id="targetRail">
+    <div class="engine-card" data-eng="psych">
+      <div class="bar"></div>
+      <div class="name">Psych Engine</div>
+      <div class="fmt">snake_case · sing_duration</div>
+    </div>
+    <div class="engine-card" data-eng="kade">
+      <div class="bar"></div>
+      <div class="name">Kade Engine</div>
+      <div class="fmt">camelCase · frameIndices</div>
+    </div>
+    <div class="engine-card" data-eng="codename">
+      <div class="bar"></div>
+      <div class="name">Codename Engine</div>
+      <div class="fmt">XML · &lt;character&gt;</div>
+    </div>
+    <div class="engine-card" data-eng="vslice">
+      <div class="bar"></div>
+      <div class="name">V-Slice / FNF Base</div>
+      <div class="fmt">camelCase · assetPath</div>
+    </div>
+  </div>
+
+  <div class="grid">
+    <div class="panel">
+      <h2>Origen <span class="badge" id="detectBadge">esperando archivo</span></h2>
+      <div class="drop" id="drop">
+        <strong>Soltá un .json o .xml acá</strong>
+        o hacé click para elegir el archivo del personaje
+        <input type="file" id="fileInput" accept=".json,.xml,application/json,text/xml" />
+      </div>
+      <textarea id="sourceText" placeholder='Pegá el JSON/XML del personaje, o subí el archivo arriba...'></textarea>
+      <div class="row">
+        <button class="ghost" id="sampleBtnPsych" type="button">Ejemplo Psych (bf.json)</button>
+        <button class="ghost" id="sampleBtnCodename" type="button">Ejemplo Codename (bf.xml)</button>
+        <button class="ghost" id="sampleBtnVslice" type="button">Ejemplo V-Slice (bf-car.json)</button>
+      </div>
+    </div>
+
+    <div class="panel">
+      <h2>Resultado <span class="badge" id="targetBadge">elegí un motor destino arriba</span></h2>
+      <textarea id="outputText" readonly placeholder="El personaje convertido va a aparecer acá..."></textarea>
+      <div class="row">
+        <button id="downloadBtn" type="button" disabled>Descargar archivo</button>
+        <button class="ghost" id="copyBtn" type="button" disabled>Copiar</button>
+      </div>
+      <div class="log" id="log">Listo. Subí un personaje y elegí el motor de destino.</div>
+    </div>
+  </div>
+
+  <footer>
+    <b>Cómo funciona:</b> el archivo de origen se detecta automáticamente (Psych / Kade / Codename / V-Slice) y se traduce a un formato universal interno (offsets, ícono de salud, animaciones, escala, etc.), y desde ahí se exporta al motor que elijas.<br/>
+    <b>Notas:</b> Codename Engine guarda personajes en XML, no JSON — el campo "sprite" suele ser el nombre del archivo, así que revisá el path de imagen tras convertir. El formato de Kade Engine varía bastante entre forks; revisá los offsets si tu fork agrega campos propios (interupt, isDanced, etc).
+  </footer>
+</div>
+
+<script>
+(function(){
+  const $ = (id) => document.getElementById(id);
+  const sourceText = $('sourceText');
+  const outputText = $('outputText');
+  const detectBadge = $('detectBadge');
+  const targetBadge = $('targetBadge');
+  const logEl = $('log');
+  const downloadBtn = $('downloadBtn');
+  const copyBtn = $('copyBtn');
+  const drop = $('drop');
+  const fileInput = $('fileInput');
+
+  let detectedEngine = null;
+  let targetEngine = null;
+  let lastFilename = 'character';
+
+  const ENGINE_LABEL = { psych:'Psych Engine', kade:'Kade Engine', codename:'Codename Engine', vslice:'V-Slice / FNF Base' };
+
+  function log(msg, kind){
+    const line = document.createElement('div');
+    if(kind) line.className = kind;
+    line.textContent = msg;
+    logEl.prepend(line);
+  }
+
+  /* ---------------------------------------------------------
+   * UNIVERSAL FORMAT
+   * {
+   *   meta:{ name, isPlayer },
+   *   spritesheet:{ path, renderType, isPixel },
+   *   display:{ scale, flipX, antialiasing },
+   *   offsets:{ x, y },
+   *   cameraOffsets:{ x, y },
+   *   healthbar:{ r,g,b } | null,
+   *   healthIcon:{ id, scale, flipX, isPixel, offsetX, offsetY },
+   *   timing:{ singDuration, danceEvery },
+   *   startingAnimation,
+   *   animations:[{ name, prefix, fps, loop, indices:[], offsetX, offsetY, flipX, flipY }]
+   * }
+   * ------------------------------------------------------- */
+
+  function blankUniversal(){
+    return {
+      meta:{ name:'character', isPlayer:false, version:'1.0.1' },
+      spritesheet:{ path:'characters/character', renderType:'sparrow', isPixel:false },
+      display:{ scale:1, flipX:false, antialiasing:true },
+      offsets:{ x:0, y:0 },
+      cameraOffsets:{ x:-100, y:-100 },
+      death:null, // { cameraOffsets:{x,y} } - solo lo usa V-Slice/Kade
+      healthbar:null,
+      healthIcon:{ id:'face', scale:1, flipX:false, isPixel:false, offsetX:0, offsetY:0 },
+      timing:{ singDuration:4, danceEvery:1 },
+      startingAnimation:'idle',
+      animations:[]
+      // cada animación puede llevar además: assetPath, animType (overrides propios de V-Slice/Kade)
+    };
+  }
+
+  function parseIndices(str){
+    // Codename-style "1..5,8,10" -> [1,2,3,4,5,8,10]
+    if(str == null || str === '') return [];
+    const out = [];
+    String(str).split(',').forEach(part=>{
+      part = part.trim();
+      if(part.includes('..')){
+        const [a,b] = part.split('..').map(Number);
+        if(a<=b) for(let i=a;i<=b;i++) out.push(i);
+        else for(let i=a;i>=b;i--) out.push(i);
+      } else if(part !== ''){
+        out.push(Number(part));
+      }
+    });
+    return out;
+  }
+
+  function indicesToCodenameStr(arr){
+    if(!arr || !arr.length) return null;
+    // collapse consecutive runs into a..b
+    const sorted = arr.slice();
+    const parts = [];
+    let start = sorted[0], prev = sorted[0];
+    for(let i=1;i<=sorted.length;i++){
+      const v = sorted[i];
+      if(v === prev+1){ prev = v; continue; }
+      parts.push(start===prev ? `${start}` : `${start}..${prev}`);
+      start = prev = v;
+    }
+    return parts.join(',');
+  }
+
+  /* ---------------- DETECTION ---------------- */
+  function detectFormat(raw){
+    const trimmed = raw.trim();
+    if(trimmed.startsWith('<')) return { engine:'codename', data:null };
+    let data;
+    try{ data = JSON.parse(raw); } catch(e){ return null; }
+
+    const anim0 = Array.isArray(data.animations) && data.animations[0] ? data.animations[0] : {};
+
+    if('healthbar_colors' in data || 'no_antialiasing' in data || 'sing_duration' in data || 'vocals_file' in data || 'camera_position' in data){
+      return { engine:'psych', data };
+    }
+    if(('interupt' in anim0) || ('isDanced' in anim0) || ('frameIndices' in anim0 && !('renderType' in data) && !('version' in data))){
+      return { engine:'kade', data };
+    }
+    if('renderType' in data || 'assetPath' in data || 'version' in data){
+      return { engine:'vslice', data };
+    }
+    if('frameRate' in anim0 || 'looped' in anim0){
+      return { engine:'kade', data };
+    }
+    if('anim' in anim0 && 'offsets' in anim0){
+      return { engine:'psych', data };
+    }
+    return { engine:null, data };
+  }
+
+  /* ---------------- PSYCH <-> UNIVERSAL ---------------- */
+  function psychToUniversal(d){
+    const u = blankUniversal();
+    u.meta.name = d.image ? d.image.split('/').pop() : u.meta.name;
+    u.meta.isPlayer = !!d._editor_isPlayer;
+    u.spritesheet.path = d.image || u.spritesheet.path;
+    u.display.scale = d.scale ?? 1;
+    u.display.flipX = !!d.flip_x;
+    u.display.antialiasing = d.no_antialiasing === undefined ? true : !d.no_antialiasing;
+    u.offsets = { x:(d.position||[0,0])[0], y:(d.position||[0,0])[1] };
+    u.cameraOffsets = { x:(d.camera_position||[-100,-100])[0], y:(d.camera_position||[-100,-100])[1] };
+    u.healthbar = d.healthbar_colors ? { r:d.healthbar_colors[0], g:d.healthbar_colors[1], b:d.healthbar_colors[2] } : null;
+    u.healthIcon = { id:d.healthicon || 'face', scale:1, flipX:false, isPixel:false, offsetX:0, offsetY:0 };
+    u.timing.singDuration = d.sing_duration ?? 4;
+    // OJO: en Psych "anim" guarda la clave interna (idle, singLEFT...)
+    // y "name" guarda el prefijo de búsqueda en el spritesheet (ej "BF idle dance").
+    u.animations = (d.animations||[]).map(a=>({
+      name:a.anim, prefix:a.name, fps:a.fps ?? 24, loop:!!a.loop,
+      indices:a.indices||[], offsetX:(a.offsets||[0,0])[0], offsetY:(a.offsets||[0,0])[1],
+      flipX:false, flipY:false
+    }));
+    return u;
+  }
+  function universalToPsych(u){
+    return {
+      animations: u.animations.map(a=>({
+        loop: !!a.loop,
+        offsets: [a.offsetX||0, a.offsetY||0],
+        fps: a.fps,
+        anim: a.name,
+        indices: a.indices||[],
+        name: a.prefix
+      })),
+      image: u.spritesheet.path,
+      position: [u.offsets.x||0, u.offsets.y||0],
+      camera_position: [u.cameraOffsets.x ?? -100, u.cameraOffsets.y ?? -100],
+      flip_x: !!u.display.flipX,
+      no_antialiasing: !u.display.antialiasing,
+      healthbar_colors: u.healthbar ? [u.healthbar.r, u.healthbar.g, u.healthbar.b] : [255,255,255],
+      healthicon: u.healthIcon.id || 'face',
+      scale: u.display.scale ?? 1,
+      sing_duration: u.timing.singDuration ?? 4,
+      vocals_file: "",
+      _editor_isPlayer: !!u.meta.isPlayer
+    };
+  }
+
+  /* ---------------- V-SLICE <-> UNIVERSAL ---------------- */
+  function vsliceToUniversal(d){
+    const u = blankUniversal();
+    u.meta.name = d.name || u.meta.name;
+    u.meta.version = d.version || '1.0.1';
+    u.spritesheet.path = d.assetPath || u.spritesheet.path;
+    u.spritesheet.renderType = d.renderType || 'sparrow';
+    u.spritesheet.isPixel = !!d.isPixel;
+    u.display.scale = d.scale ?? 1;
+    u.display.flipX = !!d.flipX;
+    u.display.antialiasing = true;
+    u.offsets = { x:(d.offsets||[0,0])[0], y:(d.offsets||[0,0])[1] };
+    u.cameraOffsets = { x:(d.cameraOffsets||[-100,-100])[0], y:(d.cameraOffsets||[-100,-100])[1] };
+    u.death = d.death && d.death.cameraOffsets ? { cameraOffsets:{ x:d.death.cameraOffsets[0], y:d.death.cameraOffsets[1] } } : null;
+    u.healthbar = null;
+    const hi = d.healthIcon || {};
+    u.healthIcon = { id:hi.id||'face', scale:hi.scale??1, flipX:!!hi.flipX, isPixel:!!hi.isPixel, offsetX:(hi.offsets||[0,0])[0], offsetY:(hi.offsets||[0,0])[1] };
+    u.timing.singDuration = d.singTime ?? 4;
+    u.timing.danceEvery = d.danceEvery ?? 1;
+    u.startingAnimation = d.startingAnimation || 'idle';
+    // OJO: V-Slice/Kade usan "frameIndices", no "indices". Algunas animaciones
+    // (ej. variantes "-hold") también pueden traer su propio assetPath/animType.
+    u.animations = (d.animations||[]).map(a=>({
+      name:a.name, prefix:a.prefix, fps:a.frameRate ?? 24, loop:!!a.looped,
+      indices:a.frameIndices||[], offsetX:(a.offsets||[0,0])[0], offsetY:(a.offsets||[0,0])[1],
+      flipX:!!a.flipX, flipY:!!a.flipY,
+      assetPath: a.assetPath || null,
+      animType: a.animType || null
+    }));
+    return u;
+  }
+  function universalToVslice(u){
+    const out = {
+      version: u.meta.version || "1.0.1",
+      name:u.meta.name,
+      renderType:u.spritesheet.renderType || "sparrow",
+      assetPath:u.spritesheet.path,
+      scale:u.display.scale ?? 1,
+      isPixel:!!u.spritesheet.isPixel,
+      offsets:[u.offsets.x||0, u.offsets.y||0],
+      cameraOffsets:[u.cameraOffsets.x ?? -100, u.cameraOffsets.y ?? -100],
+      startingAnimation:u.startingAnimation || 'idle',
+      singTime:u.timing.singDuration ?? 4,
+      danceEvery:u.timing.danceEvery ?? 1,
+      flipX:!!u.display.flipX,
+      healthIcon:{ id:u.healthIcon.id||'face', scale:u.healthIcon.scale??1, isPixel:!!u.healthIcon.isPixel, flipX:!!u.healthIcon.flipX, offsets:[u.healthIcon.offsetX||0, u.healthIcon.offsetY||0] }
+    };
+    if(u.death) out.death = { cameraOffsets:[u.death.cameraOffsets.x||0, u.death.cameraOffsets.y||0] };
+    out.animations = u.animations.map(a=>{
+      const obj = { name:a.name, prefix:a.prefix };
+      if(a.fps && a.fps !== 24) obj.frameRate = a.fps;
+      if(a.loop) obj.looped = true;
+      if(a.indices && a.indices.length) obj.frameIndices = a.indices;
+      if(a.offsetX || a.offsetY) obj.offsets = [a.offsetX||0, a.offsetY||0];
+      if(a.flipX) obj.flipX = true;
+      if(a.flipY) obj.flipY = true;
+      if(a.assetPath) obj.assetPath = a.assetPath;
+      if(a.animType) obj.animType = a.animType;
+      return obj;
+    });
+    return out;
+  }
+
+  /* ---------------- KADE <-> UNIVERSAL (V-Slice-like, best effort) ---------------- */
+  function kadeToUniversal(d){
+    return vsliceToUniversal(d); // mismo esquema camelCase (name/prefix/frameRate/looped/frameIndices)
+  }
+  function universalToKade(u){
+    const base = universalToVslice(u);
+    delete base.version;
+    return base;
+  }
+
+  /* ---------------- CODENAME (XML) <-> UNIVERSAL ---------------- */
+  function codenameToUniversal(xmlStr){
+    const u = blankUniversal();
+    const doc = new DOMParser().parseFromString(xmlStr, 'application/xml');
+    const errNode = doc.querySelector('parsererror');
+    if(errNode) throw new Error('XML inválido: ' + errNode.textContent.slice(0,120));
+    const charNode = doc.querySelector('character');
+    if(!charNode) throw new Error('No se encontró el nodo <character> en el XML.');
+
+    u.meta.isPlayer = charNode.getAttribute('isPlayer') === 'true';
+    u.display.flipX = charNode.getAttribute('flipX') === 'true';
+    if(charNode.getAttribute('scale')) u.display.scale = parseFloat(charNode.getAttribute('scale')) || 1;
+    u.timing.singDuration = parseFloat(charNode.getAttribute('holdTime') || '4') || 4;
+    const color = charNode.getAttribute('color');
+    if(color){
+      const hex = color.replace('#','');
+      u.healthbar = { r:parseInt(hex.substr(0,2),16), g:parseInt(hex.substr(2,2),16), b:parseInt(hex.substr(4,2),16) };
+    }
+    if(charNode.getAttribute('sprite')) u.spritesheet.path = 'characters/' + charNode.getAttribute('sprite');
+    // la cámara va en camx/camy, no en un par combinado
+    if(charNode.getAttribute('camx') !== null || charNode.getAttribute('camy') !== null){
+      u.cameraOffsets = { x:parseFloat(charNode.getAttribute('camx')||'0')||0, y:parseFloat(charNode.getAttribute('camy')||'0')||0 };
+    }
+    // el ícono de salud es el atributo "icon", no viene del archivo de imagen
+    if(charNode.getAttribute('icon')) u.healthIcon.id = charNode.getAttribute('icon');
+
+    u.animations = Array.from(charNode.querySelectorAll('anim')).map(node=>({
+      // en Codename "name" SÍ es la clave interna y "anim" SÍ es el prefijo del spritesheet
+      name: node.getAttribute('name'),
+      prefix: node.getAttribute('anim'),
+      fps: parseFloat(node.getAttribute('fps') || '24') || 24,
+      loop: node.getAttribute('loop') === 'true',
+      indices: parseIndices(node.getAttribute('indices')),
+      offsetX: parseFloat(node.getAttribute('x') || '0') || 0,
+      offsetY: parseFloat(node.getAttribute('y') || '0') || 0,
+      flipX:false, flipY:false
+    }));
+    return u;
+  }
+  function universalToCodename(u){
+    const spriteName = (u.spritesheet.path || '').replace(/^characters\//,'');
+    const attrs = [
+      `isPlayer="${!!u.meta.isPlayer}"`,
+      `flipX="${!!u.display.flipX}"`,
+      `camx="${u.cameraOffsets.x ?? 0}"`,
+      `camy="${u.cameraOffsets.y ?? 0}"`,
+      `holdTime="${u.timing.singDuration ?? 4}"`
+    ];
+    if(spriteName) attrs.push(`sprite="${spriteName}"`);
+    if(u.healthIcon && u.healthIcon.id) attrs.push(`icon="${u.healthIcon.id}"`);
+    if(u.healthbar) attrs.push(`color="#${[u.healthbar.r,u.healthbar.g,u.healthbar.b].map(n=>n.toString(16).padStart(2,'0')).join('')}"`);
+
+    const lines = [`<character ${attrs.join(' ')}>`];
+    u.animations.forEach(a=>{
+      const idxStr = indicesToCodenameStr(a.indices);
+      lines.push(`\t<anim name="${a.name}" anim="${a.prefix}" fps="${a.fps}" loop="${!!a.loop}" x="${a.offsetX||0}" y="${a.offsetY||0}"${idxStr ? ` indices="${idxStr}"` : ''}/>`);
+    });
+    lines.push('</character>');
+    return lines.join('\n');
+  }
+
+  /* ---------------- PIPELINE ---------------- */
+  const TO_UNIVERSAL = { psych:psychToUniversal, vslice:vsliceToUniversal, kade:kadeToUniversal, codename:codenameToUniversal };
+  const FROM_UNIVERSAL = { psych:universalToPsych, vslice:universalToVslice, kade:universalToKade, codename:universalToCodename };
+
+  function setDetected(engine){
+    detectedEngine = engine;
+    if(engine){
+      detectBadge.textContent = ENGINE_LABEL[engine];
+      detectBadge.className = 'badge ok';
+    } else {
+      detectBadge.textContent = 'formato no reconocido';
+      detectBadge.className = 'badge warn';
+    }
+  }
+
+  function runConversion(){
+    const raw = sourceText.value.trim();
+    if(!raw){ return; }
+    if(!targetEngine){
+      log('Elegí primero un motor de destino arriba.', 'warnline');
+      return;
+    }
+    let det;
+    try{
+      det = detectFormat(raw);
+    } catch(e){
+      setDetected(null);
+      log('Error leyendo el archivo: ' + e.message, 'err');
+      return;
+    }
+    if(!det || !det.engine){
+      setDetected(null);
+      log('No pude detectar el motor de origen automáticamente.', 'err');
+      outputText.value = '';
+      downloadBtn.disabled = true; copyBtn.disabled = true;
+      return;
+    }
+    setDetected(det.engine);
+    try{
+      let universal;
+      if(det.engine === 'codename'){
+        universal = codenameToUniversal(raw);
+      } else {
+        universal = TO_UNIVERSAL[det.engine](det.data);
+      }
+      const result = targetEngine === 'codename'
+        ? universalToCodename(universal)
+        : JSON.stringify(FROM_UNIVERSAL[targetEngine](universal), null, 2);
+
+      outputText.value = result;
+      downloadBtn.disabled = false; copyBtn.disabled = false;
+      log(`Convertido ${ENGINE_LABEL[det.engine]} → ${ENGINE_LABEL[targetEngine]} (${universal.animations.length} animaciones).`, 'okline');
+    } catch(e){
+      log('Error al convertir: ' + e.message, 'err');
+      outputText.value = '';
+      downloadBtn.disabled = true; copyBtn.disabled = true;
+    }
+  }
+
+  /* ---------------- UI WIRING ---------------- */
+  document.querySelectorAll('.engine-card').forEach(card=>{
+    card.addEventListener('click', ()=>{
+      document.querySelectorAll('.engine-card').forEach(c=>c.classList.remove('active'));
+      card.classList.add('active');
+      targetEngine = card.dataset.eng;
+      targetBadge.textContent = 'destino: ' + ENGINE_LABEL[targetEngine];
+      targetBadge.className = 'badge ok';
+      runConversion();
+    });
+  });
+
+  sourceText.addEventListener('input', runConversion);
+
+  drop.addEventListener('click', ()=> fileInput.click());
+  drop.addEventListener('dragover', e=>{ e.preventDefault(); drop.classList.add('drag'); });
+  drop.addEventListener('dragleave', ()=> drop.classList.remove('drag'));
+  drop.addEventListener('drop', e=>{
+    e.preventDefault(); drop.classList.remove('drag');
+    const f = e.dataTransfer.files[0];
+    if(f) readFile(f);
+  });
+  fileInput.addEventListener('change', e=>{
+    const f = e.target.files[0];
+    if(f) readFile(f);
+  });
+  function readFile(f){
+    lastFilename = f.name.replace(/\.(json|xml)$/i,'');
+    const reader = new FileReader();
+    reader.onload = ()=>{ sourceText.value = reader.result; runConversion(); log('Archivo cargado: ' + f.name); };
+    reader.readAsText(f);
+  }
+
+  $('sampleBtnPsych').addEventListener('click', ()=>{
+    sourceText.value = JSON.stringify({
+      animations:[
+        {loop:false,offsets:[-3,-1],fps:24,anim:"idle",indices:[],name:"BF idle dance"},
+        {loop:false,offsets:[12,-6],fps:24,anim:"singLEFT",indices:[],name:"BF NOTE LEFT0"},
+        {loop:false,offsets:[-10,-50],fps:24,anim:"singDOWN",indices:[],name:"BF NOTE DOWN0"},
+        {loop:false,offsets:[-29,27],fps:24,anim:"singUP",indices:[],name:"BF NOTE UP0"},
+        {loop:false,offsets:[-38,-7],fps:24,anim:"singRIGHT",indices:[],name:"BF NOTE RIGHT0"},
+        {loop:false,offsets:[12,24],fps:24,anim:"singLEFTmiss",indices:[],name:"BF NOTE LEFT MISS"},
+        {loop:false,offsets:[-11,-19],fps:24,anim:"singDOWNmiss",indices:[],name:"BF NOTE DOWN MISS"},
+        {loop:false,offsets:[-29,27],fps:24,anim:"singUPmiss",indices:[],name:"BF NOTE UP MISS"},
+        {loop:false,offsets:[-30,21],fps:24,anim:"singRIGHTmiss",indices:[],name:"BF NOTE RIGHT MISS"},
+        {loop:false,offsets:[-3,5],fps:24,anim:"hey",indices:[],name:"BF HEY"},
+        {anim:"singDOWN-alt",name:"bf swear down",loop:false,fps:24,offsets:[-10,-50]},
+        {anim:"singRIGHT-alt",name:"bf swear right",loop:false,fps:24,offsets:[-38,-7]}
+      ],
+      no_antialiasing:false, image:"characters/bfChristmas", position:[0,350],
+      healthicon:"bf", flip_x:true, healthbar_colors:[49,176,209],
+      camera_position:[0,0], sing_duration:4, scale:1, _editor_isPlayer:true
+    }, null, 2);
+    lastFilename = 'bf'; runConversion();
+  });
+
+  $('sampleBtnCodename').addEventListener('click', ()=>{
+    sourceText.value =
+`<!DOCTYPE codename-engine-character>
+<character sprite="dac player" flipX="true" camx="70" camy="150" isPlayer="true" icon="bf">
+\t<anim name="idle" anim="idle" x="17" y="-100" fps="12"/>
+\t<anim name="singDOWN" anim="down" x="11" y="-108" fps="12"/>
+\t<anim name="singRIGHT" anim="right" x="-87" y="-125" fps="12"/>
+\t<anim name="singLEFT" anim="left" x="62" y="-101" fps="12"/>
+\t<anim name="singUP" anim="up" x="15" y="-107" fps="12"/>
+\t<anim name="hey" anim="hey" x="17" y="-100" fps="12"/>
+\t<anim name="MissUp" anim="MissUp" x="15" y="-107" fps="12"/>
+\t<anim name="MissLeft" anim="MissLeft" x="62" y="-101" fps="12"/>
+\t<anim name="MissDown" anim="MissDown" x="11" y="-109" fps="12"/>
+\t<anim name="MissRight" anim="MissRight" x="-87" y="-125" fps="12"/>
+</character>`;
+    lastFilename = 'bf'; runConversion();
+  });
+
+  $('sampleBtnVslice').addEventListener('click', ()=>{
+    sourceText.value = JSON.stringify({
+      version:"1.0.0", name:"Boyfriend (Car)", assetPath:"shared:characters/bf-car",
+      renderType:"multianimateatlas", healthIcon:{ id:"bf" }, flipX:true,
+      offsets:[17,3], cameraOffsets:[-17,36], death:{ cameraOffsets:[-62,42] },
+      animations:[
+        {name:"idle",prefix:"Idle"},
+        {name:"idle-hold",prefix:"Idle",frameIndices:[10,11,12,13],looped:true},
+        {name:"singLEFT",prefix:"Left"},
+        {name:"singLEFT-hold",prefix:"Left",frameIndices:[10,11,12,13],looped:true},
+        {name:"singDOWN",prefix:"Down"},
+        {name:"singDOWN-hold",prefix:"Down",frameIndices:[10,11,12,13],looped:true},
+        {name:"singUP",prefix:"Up"},
+        {name:"singUP-hold",prefix:"Up",frameIndices:[10,11,12,13],looped:true},
+        {name:"singRIGHT",prefix:"Right"},
+        {name:"singRIGHT-hold",prefix:"Right",frameIndices:[10,11,12,13],looped:true},
+        {name:"singLEFTmiss",prefix:"Left Miss"},
+        {name:"singDOWNmiss",prefix:"Down Miss"},
+        {name:"singUPmiss",prefix:"Up Miss"},
+        {name:"singRIGHTmiss",prefix:"Right Miss"},
+        {name:"hey",prefix:"Hey"},
+        {assetPath:"shared:characters/bf-death",name:"firstDeath",prefix:"Death Intro",offsets:[18,15]},
+        {assetPath:"shared:characters/bf-death",name:"deathLoop",prefix:"Death Loop",looped:true,offsets:[18,15]},
+        {assetPath:"shared:characters/bf-death",name:"deathConfirm",prefix:"Death Confirm",offsets:[18,15]},
+        {assetPath:"shared:characters/bfFakeOut",name:"fakeoutDeath",prefix:"fake out death BF",animType:"symbol",offsets:[-3,-65]}
+      ]
+    }, null, 2);
+    lastFilename = 'bf-car'; runConversion();
+  });
+
+  downloadBtn.addEventListener('click', ()=>{
+    if(!outputText.value || !targetEngine) return;
+    const ext = targetEngine === 'codename' ? 'xml' : 'json';
+    const blob = new Blob([outputText.value], { type: ext==='xml' ? 'application/xml' : 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `${lastFilename}.${ext}`;
+    a.click();
+    URL.revokeObjectURL(a.href);
+  });
+
+  copyBtn.addEventListener('click', async ()=>{
+    if(!outputText.value) return;
+    await navigator.clipboard.writeText(outputText.value);
+    log('Copiado al portapapeles.', 'okline');
+  });
+})();
+</script>
+</body>
+</html>
